@@ -41,6 +41,10 @@ from platechar_annotator.services.local_config import (
     load_default_aspect_ratio,
     load_default_rectangle_size_fraction,
     load_group_pan_range_fraction,
+    load_last_destination_folder,
+    load_last_image_directory,
+    save_last_destination_folder,
+    save_last_opened_image,
 )
 from platechar_annotator.services.save_service import (
     SaveError,
@@ -98,8 +102,8 @@ class MainWindow(QMainWindow):
         self.resize(1000, 700)
 
         self._current_image: LoadedImage | None = None
-        self._last_directory: Path | None = None
-        self._destination_folder: Path | None = None
+        self._last_directory: Path | None = load_last_image_directory()
+        self._destination_folder: Path | None = load_last_destination_folder()
         self._image_paths: list[Path] = []
         self._image_index: int | None = None
         self._processed_images: set[Path] = set()
@@ -203,7 +207,11 @@ class MainWindow(QMainWindow):
         self._folder_button = QPushButton("Select destination folder…")
         self._folder_button.clicked.connect(self._on_select_folder)
 
-        self._folder_label = ElidedLabel("No destination folder selected.")
+        self._folder_label = (
+            ElidedLabel(str(self._destination_folder))
+            if self._destination_folder is not None
+            else ElidedLabel("No destination folder selected.")
+        )
 
         toolbar = QHBoxLayout()
         toolbar.addWidget(self._open_button)
@@ -334,6 +342,7 @@ class MainWindow(QMainWindow):
 
         self._current_image = loaded
         self._last_directory = path.parent
+        save_last_opened_image(path)
         self._image_paths = self._images_in_folder(path.parent)
         if path not in self._image_paths:
             self._image_paths.append(path)
@@ -551,6 +560,7 @@ class MainWindow(QMainWindow):
         self._destination_folder = folder
         self._folder_label.setText(str(folder))
         self._folder_label.setToolTip(str(folder))
+        save_last_destination_folder(folder)
 
     def _current_aspect_ratio(self) -> float | None:
         """The locked width / height from the W:H fields, or None if free."""

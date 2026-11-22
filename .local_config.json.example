@@ -5,5 +5,7 @@
   },
   "rectangle_size_fraction": 0.7,
   "group_pan_range_fraction": 0.1,
-  "zoom_step_fraction": 0.07
+  "zoom_step_fraction": 0.07,
+  "last_opened_image": "",
+  "destination_folder": ""
 }
