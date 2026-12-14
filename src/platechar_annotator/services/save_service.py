@@ -108,14 +108,14 @@ def prepare_save(
     crops: list[tuple[int, str, Image.Image]] = []
     for index, character in positions:
         rect = rects_by_index.get(index)
-        if rect is None:
-            continue  # A deleted rectangle leaves that character position empty.
+        if rect is None or not rect.enabled:
+            continue  # A missing or disabled rectangle skips that character position.
         crop = crop_character(image.pixels, rect)  # CropError propagates.
         crops.append((index, character, crop))
 
     if not crops:
         raise SaveError(
-            "Nothing to save: no character positions have a rectangle."
+            "Nothing to save: no character positions have an enabled rectangle."
         )
 
     # Include the complete plate and position in every name. Give every crop

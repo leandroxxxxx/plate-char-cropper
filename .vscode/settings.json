@@ -11,5 +11,7 @@
     "python.testing.pytestArgs": [
         "tests"
     ],
-    "codeWebChat.allowPatterns": []
+    "codeWebChat.allowPatterns": [
+        "repomix-output.xml"
+    ]
 }

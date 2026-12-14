@@ -14,6 +14,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QCursor, QPen, QTransform
 from PySide6.QtWidgets import (
     QGraphicsItem,
+    QGraphicsLineItem,
     QGraphicsRectItem,
     QGraphicsSceneHoverEvent,
     QGraphicsSceneMouseEvent,
@@ -27,6 +28,7 @@ _PEN_WIDTH = 2
 _PEN_WIDTH_ACTIVE = 3
 _TINT_ALPHA = 40
 _TINT_ALPHA_ACTIVE = 90
+_OPACITY_DISABLED = 0.4
 _Z_NORMAL = 1.0
 _Z_ACTIVE = 2.0
 
@@ -197,12 +199,14 @@ class RectOverlayItem(QGraphicsRectItem):
         rect: QRectF,
         color: QColor,
         on_changed: Callable[[int, QRectF], None],
+        enabled: bool = True,
     ) -> None:
         super().__init__(rect)
         self.character_index = character_index
         self._color = QColor(color)
         self._on_changed = on_changed
         self._aspect_ratio: float | None = None  # None = free resizing.
+        self._enabled = bool(enabled)
 
         self._drag_edges = _Edge.NONE
         self._drag_start_scene: QPointF | None = None
@@ -213,8 +217,19 @@ class RectOverlayItem(QGraphicsRectItem):
 
         self._label = self._create_label()
         self._handles = self._create_handles()
+        self._cross_lines = self._create_cross_lines()
         self._apply_style(selected=False)
         self._update_children()
+
+    @property
+    def is_enabled(self) -> bool:
+        """Whether this rectangle is active for cropping."""
+        return self._enabled
+
+    def set_enabled(self, enabled: bool) -> None:
+        """Enable or disable this rectangle and refresh its visual appearance."""
+        self._enabled = bool(enabled)
+        self._apply_style(self.isSelected())
 
     def set_aspect_ratio(self, ratio: float | None) -> None:
         """Lock resizing to width/height == ratio, or free it with None.
@@ -256,12 +271,27 @@ class RectOverlayItem(QGraphicsRectItem):
             handles.append(handle)
         return handles
 
+    def _create_cross_lines(self) -> tuple[QGraphicsLineItem, QGraphicsLineItem]:
+        """Create diagonal X lines displayed when the rectangle is disabled."""
+        pen = QPen(self._color)
+        pen.setWidth(_PEN_WIDTH)
+        pen.setCosmetic(True)
+
+        first = QGraphicsLineItem(self)
+        second = QGraphicsLineItem(self)
+        for line in (first, second):
+            line.setPen(pen)
+            line.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+            line.setVisible(False)
+        return (first, second)
+
     # ----- appearance -----
 
     def _apply_style(self, selected: bool) -> None:
-        """Update outline, tint, stacking order and handles for the active state."""
+        """Update outline, tint, opacity, stacking order, handles, and X."""
         pen = QPen(self._color)
         pen.setWidth(_PEN_WIDTH_ACTIVE if selected else _PEN_WIDTH)
+        pen.setStyle(Qt.PenStyle.SolidLine if self._enabled else Qt.PenStyle.DashLine)
         pen.setCosmetic(True)  # Constant on-screen width at any zoom.
         self.setPen(pen)
 
@@ -269,16 +299,22 @@ class RectOverlayItem(QGraphicsRectItem):
         tint.setAlpha(_TINT_ALPHA_ACTIVE if selected else _TINT_ALPHA)
         self.setBrush(QBrush(tint))
 
+        self.setOpacity(1.0 if self._enabled else _OPACITY_DISABLED)
         self.setZValue(_Z_ACTIVE if selected else _Z_NORMAL)
         for handle in self._handles:
             handle.setVisible(selected)
+        for line in self._cross_lines:
+            line.setVisible(not self._enabled)
 
     def _update_children(self) -> None:
-        """Re-anchor the label and handles to the current rectangle."""
+        """Re-anchor the label, handles, and diagonal X to the current rectangle."""
         rect = self.rect()
         for handle, (fx, fy) in zip(self._handles, _HANDLE_FRACTIONS):
             handle.setPos(rect.x() + rect.width() * fx, rect.y() + rect.height() * fy)
         self._label.setPos(rect.topLeft())
+        first, second = self._cross_lines
+        first.setLine(rect.left(), rect.top(), rect.right(), rect.bottom())
+        second.setLine(rect.right(), rect.top(), rect.left(), rect.bottom())
 
     def itemChange(self, change: QGraphicsItem.GraphicsItemChange, value: Any) -> Any:
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:

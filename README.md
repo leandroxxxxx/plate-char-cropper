@@ -10,7 +10,7 @@ PlateChar Annotator is a desktop application for extracting the seven characters
 - Place seven numbered rectangles over the currently visible part of the image. Drag a rectangle to move it, or drag its edges and handles to resize it.
 - Lock rectangle proportions with the **W:H** fields. Leave either field empty to resize freely.
 - Adjust the row size and move all rectangles together with the **Size**, **Pan H**, and **Pan V** sliders.
-- Delete a selected rectangle with **Delete selected**, the **Delete** key, or **Backspace**. A deleted position is skipped when saving; the remaining positions keep their original numbers.
+- Disable or re-enable individual rectangles using the **Active** checkboxes (`1–7`), or by selecting a rectangle and pressing **Delete** or **Backspace**. Disabled rectangles appear faded with a dashed outline and a diagonal X, and are skipped when saving while keeping all position numbers fixed.
 - Enter plate characters and save one crop per non-empty character position.
 - Mark the capture environment as light or dark, and the plate as normal or brightly lit.
 - See an **Already processed** indicator when all planned output files for an image exist during the current app session.
@@ -54,13 +54,13 @@ python main.py
 1. Click **Open image…** and choose a plate image. The image is fitted to the window; its path and pixel dimensions appear above it.
 2. Zoom and pan to the plate area if needed. Click **Place rectangles** to create seven numbered rectangles in a row over the visible image area.
 3. Adjust the row with the **Size**, **Pan H**, and **Pan V** sliders. Move or resize individual rectangles with the mouse. If needed, set **W:H** to constrain the rectangle proportions.
-4. Delete any character position that should not produce a crop. Rectangle numbers are fixed and are not reassigned when other rectangles are deleted.
+4. Disable any character position that should not produce a crop using the **Active** checkboxes (`1–7`) or by selecting its rectangle and pressing **Delete** or **Backspace**. Rectangle numbers are fixed and are not reassigned when other rectangles are disabled.
 5. Enter the plate characters in the **Plate** field from left to right. The first character corresponds to rectangle 1, the second to rectangle 2, and so on. Use a space for a blank position. Missing trailing characters are also skipped.
 6. Click **Select destination folder…** and choose where to write the crops.
 7. Set **Environment** to Light or Dark and **Plate brightness** to Normal or Bright, then click **Save characters…**. If any planned output names already exist, choose **Overwrite All**, **Skip All**, or **Cancel**.
 8. Use **Previous image** or **Next image** to continue through images in the same folder. The plate text and destination folder remain selected while navigating; rectangles are cleared for each newly opened image.
 
-For example, with `ABCDEFG` entered, deleting rectangle 3 skips `C`. Deleting rectangles 3 and 5 skips `C` and `E`; positions 4, 6, and 7 still map to `D`, `F`, and `G` respectively.
+For example, with `ABCDEFG` entered, disabling rectangle 3 skips `C`. Disabling rectangles 3 and 5 skips `C` and `E`; positions 4, 6, and 7 still map to `D`, `F`, and `G` respectively.
 
 ## Rectangle and crop behavior
 
@@ -123,4 +123,4 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The tests cover crop extraction, rectangle layout and resize math, aspect-ratio handling, filename generation, and save planning. The graphical workflow can also be checked manually by opening an image, placing and editing rectangles, deleting positions, and saving crops to a temporary folder.
+The tests cover crop extraction, rectangle layout and resize math, aspect-ratio handling, filename generation, and save planning. The graphical workflow can also be checked manually by opening an image, placing and editing rectangles, disabling positions, and saving crops to a temporary folder.

@@ -204,3 +204,41 @@ def test_existing_flag_is_set_when_file_already_exists(tmp_path):
     )
 
     assert second[0].exists is True
+
+
+def test_disabled_rectangles_are_skipped_without_shifting_positions(tmp_path):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    image = make_loaded_image((200, 100))
+    rectangles = create_default_rectangles(200, 100)
+    rectangles[2].enabled = False
+    rectangles[4].enabled = False
+
+    planned = prepare_save(image, "ABCDEFG", rectangles, folder)
+
+    assert [crop.index for crop in planned] == [1, 2, 4, 6, 7]
+    assert [crop.character for crop in planned] == ["A", "B", "D", "F", "G"]
+
+
+def test_disabled_rectangle_with_invalid_coords_does_not_raise_croperror(tmp_path):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    image = make_loaded_image((100, 100))
+    rectangles = [make_rect(10, 10, 20, 20, index=i) for i in range(1, 8)]
+    rectangles[2] = CharacterRect(index=3, x=500, y=10, width=20, height=20, enabled=False)
+
+    planned = prepare_save(image, "ABC1D23", rectangles, folder)
+
+    assert [crop.index for crop in planned] == [1, 2, 4, 5, 6, 7]
+
+
+def test_all_matching_rectangles_disabled_raises_save_error(tmp_path):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    image = make_loaded_image((200, 100))
+    rectangles = create_default_rectangles(200, 100)
+    for rect in rectangles:
+        rect.enabled = False
+
+    with pytest.raises(SaveError, match="enabled rectangle"):
+        prepare_save(image, "ABCDEFG", rectangles, folder)

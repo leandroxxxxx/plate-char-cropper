@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QRegularExpressionValidator,
 )
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from platechar_annotator.models.selection import (
+    CHARACTER_COUNT,
     DEFAULT_SIZE_FRACTION,
     MAX_SIZE_FRACTION,
     MIN_SIZE_FRACTION,
@@ -114,8 +116,7 @@ class MainWindow(QMainWindow):
 
         self._image_view = ImageView()
         self._image_view.rectangle_changed.connect(self._on_rectangle_changed)
-        self._image_view.rectangle_deleted.connect(self._on_rectangle_deleted)
-        self._image_view.selection_changed.connect(self._on_rectangle_selection_changed)
+        self._image_view.rectangle_toggled.connect(self._on_rectangle_toggled)
         self._image_view.view_changed.connect(self._update_preview_view_rect)
 
         self._preview = ImagePreview()
@@ -136,14 +137,22 @@ class MainWindow(QMainWindow):
             "Place the seven character rectangles inside the currently visible area"
         )
         self._place_button.clicked.connect(self._on_place_rectangles)
-        self._delete_rectangle_button = QPushButton("Delete selected")
-        self._delete_rectangle_button.setEnabled(False)
-        self._delete_rectangle_button.setToolTip(
-            "Delete the selected rectangle. You can also press Delete or Backspace."
-        )
-        self._delete_rectangle_button.clicked.connect(
-            self._image_view.delete_selected_rectangle
-        )
+
+        self._rect_checkboxes: list[QCheckBox] = []
+        for position in range(1, CHARACTER_COUNT + 1):
+            checkbox = QCheckBox(str(position))
+            checkbox.setChecked(True)
+            checkbox.setEnabled(False)
+            checkbox.setToolTip(
+                f"Enable or disable rectangle {position} "
+                "(disabled rectangles are skipped when saving)"
+            )
+            checkbox.toggled.connect(
+                lambda checked, idx=position: self._on_rectangle_checkbox_toggled(
+                    idx, checked
+                )
+            )
+            self._rect_checkboxes.append(checkbox)
 
         self._size_slider = QSlider(Qt.Orientation.Horizontal)
         self._size_slider.setRange(
@@ -218,7 +227,6 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self._previous_image_button)
         toolbar.addWidget(self._next_image_button)
         toolbar.addWidget(self._place_button)
-        toolbar.addWidget(self._delete_rectangle_button)
         toolbar.addWidget(self._save_button)
         toolbar.addWidget(self._path_label, stretch=1)
         toolbar.addWidget(self._processed_label)
@@ -251,6 +259,9 @@ class MainWindow(QMainWindow):
         conditions_row.addWidget(self._environment_combo)
         conditions_row.addWidget(QLabel("Plate brightness:"))
         conditions_row.addWidget(self._brightness_combo)
+        conditions_row.addWidget(QLabel("Active:"))
+        for checkbox in self._rect_checkboxes:
+            conditions_row.addWidget(checkbox)
         conditions_row.addStretch(1)
 
         folder_row = QHBoxLayout()
@@ -350,7 +361,6 @@ class MainWindow(QMainWindow):
         self._image_index = self._image_paths.index(path)
         self._update_image_navigation()
         self._reset_pan_sliders()
-        self._delete_rectangle_button.setEnabled(False)
         self._image_view.set_image(
             loaded.pixels, preserve_zoom=preserve_zoom
         )
@@ -364,6 +374,7 @@ class MainWindow(QMainWindow):
             self._size_anchor_rectangles = []
             self._size_anchor_value = self._size_slider.value()
             self._place_button.setText("Place rectangles")
+        self._sync_rectangle_checkboxes()
         self._path_label.setText(f"{path}  ({loaded.width} × {loaded.height} px)")
         self._update_processed_indicator()
         self._status_label.setText("")
@@ -450,6 +461,7 @@ class MainWindow(QMainWindow):
         self._reset_pan_sliders()
         self._image_view.set_rectangles(self._rectangles)
         self._rectangles_visible = True
+        self._sync_rectangle_checkboxes()
         self._capture_size_anchor()
         self._place_button.setText("Re-place rectangles")
 
@@ -505,7 +517,14 @@ class MainWindow(QMainWindow):
     def _capture_size_anchor(self) -> None:
         """Save current geometry as the basis for the next size adjustment."""
         self._size_anchor_rectangles = [
-            CharacterRect(rect.index, rect.x, rect.y, rect.width, rect.height)
+            CharacterRect(
+                rect.index,
+                rect.x,
+                rect.y,
+                rect.width,
+                rect.height,
+                enabled=rect.enabled,
+            )
             for rect in self._rectangles
         ]
         self._size_anchor_value = self._size_slider.value()
@@ -582,18 +601,29 @@ class MainWindow(QMainWindow):
                 self._capture_size_anchor()
                 break
 
-    def _on_rectangle_deleted(self, index: int) -> None:
-        """Remove the rectangle without changing later character positions."""
-        self._rectangles = [
-            rect for rect in self._rectangles if rect.index != index
-        ]
-        if self._rectangles:
-            self._capture_size_anchor()
-        else:
-            self._size_anchor_rectangles = []
+    def _on_rectangle_checkbox_toggled(self, index: int, checked: bool) -> None:
+        """Enable or disable a rectangle and update its overlay."""
+        for rect in self._rectangles:
+            if rect.index == index:
+                rect.enabled = checked
+                self._image_view.set_rectangle_enabled(index, checked)
+                break
 
-    def _on_rectangle_selection_changed(self, index: int) -> None:
-        self._delete_rectangle_button.setEnabled(index >= 0)
+    def _on_rectangle_toggled(self, index: int) -> None:
+        """Toggle the matching checkbox when a rectangle is toggled on canvas."""
+        if 1 <= index <= len(self._rect_checkboxes):
+            checkbox = self._rect_checkboxes[index - 1]
+            if checkbox.isEnabled():
+                checkbox.setChecked(not checkbox.isChecked())
+
+    def _sync_rectangle_checkboxes(self) -> None:
+        """Synchronize checkbox enabled and checked states with current rectangles."""
+        enabled_by_index = {rect.index: rect.enabled for rect in self._rectangles}
+        for position, checkbox in enumerate(self._rect_checkboxes, start=1):
+            checkbox.blockSignals(True)
+            checkbox.setEnabled(self._rectangles_visible)
+            checkbox.setChecked(enabled_by_index.get(position, True))
+            checkbox.blockSignals(False)
 
     def _on_save(self) -> None:
         """Validate everything, then save the non-empty character crops."""

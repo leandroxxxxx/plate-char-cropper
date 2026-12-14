@@ -6,6 +6,7 @@ from platechar_annotator.models.selection import (
     CHARACTER_COUNT,
     DEFAULT_SIZE_FRACTION,
     MAX_SIZE_FRACTION,
+    CharacterRect,
     create_default_rectangles,
     create_rectangles_in_region,
 )
@@ -105,3 +106,10 @@ def test_default_rectangles_use_the_default_size_over_the_whole_image():
 def test_default_rectangles_reject_invalid_dimensions():
     with pytest.raises(ValueError):
         create_default_rectangles(0, 100)
+
+
+def test_rectangles_are_enabled_by_default():
+    single = CharacterRect(index=1, x=0, y=0, width=10, height=20)
+    assert single.enabled is True
+    rects = create_rectangles_in_region(*REGION)
+    assert all(rect.enabled is True for rect in rects)

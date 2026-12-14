@@ -134,7 +134,7 @@ class ImageView(QGraphicsView):
     # Emitted while a rectangle is moved or resized, with its new geometry:
     # (index, x, y, width, height) in original-image pixel coordinates.
     rectangle_changed = Signal(int, float, float, float, float)
-    rectangle_deleted = Signal(int)
+    rectangle_toggled = Signal(int)
     selection_changed = Signal(int)
     view_changed = Signal()
 
@@ -242,18 +242,22 @@ class ImageView(QGraphicsView):
             self._scene.removeItem(item)
         self._rect_items = [self._add_rect_overlay(rect) for rect in rectangles]
 
-    def delete_selected_rectangle(self) -> bool:
-        """Remove the selected character rectangle, if there is one."""
+    def toggle_selected_rectangle(self) -> bool:
+        """Toggle the enabled state of the selected character rectangle, if any."""
         selected = next(
             (item for item in self._rect_items if item.isSelected()), None
         )
         if selected is None:
             return False
-        index = selected.character_index
-        self._rect_items.remove(selected)
-        self._scene.removeItem(selected)
-        self.rectangle_deleted.emit(index)
+        self.rectangle_toggled.emit(selected.character_index)
         return True
+
+    def set_rectangle_enabled(self, index: int, enabled: bool) -> None:
+        """Update the enabled visual state for a single rectangle overlay."""
+        for item in self._rect_items:
+            if item.character_index == index:
+                item.set_enabled(enabled)
+                break
 
     def _emit_selection_changed(self) -> None:
         selected_index = next(
@@ -284,6 +288,7 @@ class ImageView(QGraphicsView):
             QRectF(rect.x, rect.y, rect.width, rect.height),
             color,
             self._on_overlay_changed,
+            enabled=rect.enabled,
         )
         item.set_aspect_ratio(self._aspect_ratio)
 
@@ -353,7 +358,7 @@ class ImageView(QGraphicsView):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 (Qt API)
         if event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-            if self.delete_selected_rectangle():
+            if self.toggle_selected_rectangle():
                 event.accept()
                 return
         super().keyPressEvent(event)

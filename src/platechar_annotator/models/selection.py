@@ -29,6 +29,7 @@ class CharacterRect:
     y: float
     width: float
     height: float
+    enabled: bool = True
 
 
 def create_rectangles_in_region(
